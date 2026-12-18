@@ -36,48 +36,6 @@ async function listTasksForUser(
   });
 }
 
-function assembleTaskCreateData({
-  userId,
-  title,
-  goalId,
-  estimatedMin,
-  dueDate,
-  priority,
-  startTime,
-  endTime,
-}) {
-  function normalizePriority(value) {
-    const allowedByEnv = {
-      development: ["low", "medium", "high", "urgent"],
-      test: ["low", "medium", "high", "urgent"],
-      production: ["low", "medium", "high", "urgent"],
-    };
-    const envName =
-      process.env.NODE_ENV === "test"
-        ? "test"
-        : process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || "development";
-    const allowed = allowedByEnv[envName];
-    const key = value || "medium";
-    if (!allowed.includes(key)) {
-      const err = new Error("Invalid priority");
-      err.code = "VALIDATION";
-      throw err;
-    }
-    return key;
-  }
-
-  return {
-    userId,
-    goalId: goalId || null,
-    title,
-    estimatedMin: estimatedMin != null ? Number(estimatedMin) : null,
-    priority: normalizePriority(priority),
-    dueDate: dueDate ? new Date(dueDate) : null,
-    startTime: startTime ? new Date(startTime) : null,
-    endTime: endTime ? new Date(endTime) : null,
-  };
-}
-
 /**
  * Same rules as POST /tasks (single create only).
  */
@@ -111,16 +69,16 @@ async function createTaskForUser(
   }
 
   return prisma.task.create({
-    data: assembleTaskCreateData({
+    data: {
       userId,
+      goalId: goalId || null,
       title: safeTitle,
-      goalId,
-      estimatedMin,
-      dueDate,
-      priority,
-      startTime,
-      endTime,
-    }),
+      estimatedMin: estimatedMin != null ? Number(estimatedMin) : null,
+      priority: priority || "medium",
+      dueDate: dueDate ? new Date(dueDate) : null,
+      startTime: startTime ? new Date(startTime) : null,
+      endTime: endTime ? new Date(endTime) : null,
+    },
   });
 }
 
@@ -163,10 +121,4 @@ async function deleteTaskForUser(taskId) {
   return prisma.task.delete({ where: { id: taskId } });
 }
 
-module.exports = {
-  listTasksForUser,
-  assembleTaskCreateData,
-  createTaskForUser,
-  updateTaskForUser,
-  deleteTaskForUser,
-};
+module.exports = { listTasksForUser, createTaskForUser, updateTaskForUser, deleteTaskForUser };

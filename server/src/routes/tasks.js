@@ -1,9 +1,7 @@
 const express = require("express");
-const { Sentry } = require("../instrument");
 const prisma = require("../lib/prisma");
 const { requireOwnedResource } = require("../lib/ownership");
 const { sanitizeUserText } = require("../lib/sanitizeInput");
-const { assembleTaskCreateData } = require("../lib/taskQueries");
 const { validateBody } = require("../middleware/validateBody");
 const {
   taskCreateBodySchema,
@@ -33,23 +31,22 @@ router.post("/", validateBody(taskCreateBodySchema), async (req, res) => {
     }
 
     const task = await prisma.task.create({
-      data: assembleTaskCreateData({
+      data: {
         userId,
+        goalId: goalId || null,
         title: safeTitle,
-        goalId,
-        estimatedMin,
-        dueDate,
-        priority,
-        startTime,
-        endTime,
-      }),
+        estimatedMin: estimatedMin != null ? Number(estimatedMin) : null,
+        priority: priority || "medium",
+        dueDate: dueDate ? new Date(dueDate) : null,
+        startTime: startTime ? new Date(startTime) : null,
+        endTime: endTime ? new Date(endTime) : null,
+      },
     });
 
     return res.status(201).json(task);
   } catch (err) {
     console.error(err);
-    Sentry.captureException(err);
-    return res.status(500).json({ error: "Failed to create task." });
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
